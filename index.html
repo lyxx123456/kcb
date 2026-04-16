@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>铁路信号工培训智能课程表</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --blue:#1565C0;--blue-light:#E3F2FD;--green:#4CAF50;--red:#f44336;
+  --gray:#9E9E9E;--gray-light:#F5F5F5;--orange:#FF9800;
+  --shadow:0 2px 12px rgba(0,0,0,.08);--radius:12px;
+}
+html{scroll-behavior:smooth}
+body{font-family:'Microsoft YaHei','Helvetica Neue',Arial,sans-serif;background:#f0f2f5;color:#333;min-height:100vh;overflow-x:hidden;will-change:scroll-position}
+.container{max-width:800px;margin:0 auto;padding:12px;padding-bottom:80px}
+/* 顶部横幅 */
+.banner{background:linear-gradient(135deg,#1565C0,#1976D2);color:#fff;padding:18px 20px;border-radius:var(--radius);margin-bottom:12px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.banner::after{content:'';position:absolute;top:-50%;right:-20%;width:200px;height:200px;background:rgba(255,255,255,.06);border-radius:50%}
+.banner .top-row{display:flex;justify-content:space-between;align-items:center}
+.banner h1{font-size:1.3em}
+.banner .date-badge{background:rgba(255,255,255,.2);padding:6px 14px;border-radius:20px;font-size:.85em;cursor:pointer;transition:background .2s}
+.banner .date-badge:hover{background:rgba(255,255,255,.35)}
+.banner .date-info{opacity:.85;font-size:.9em;margin-top:6px}
+.banner .topic{margin-top:8px;padding:8px 12px;background:rgba(255,255,255,.12);border-radius:8px;font-size:.85em;display:inline-block}
+/* 日期导航 */
+.date-nav{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:12px;padding:8px 0}
+.nav-btn{width:36px;height:36px;border-radius:50%;border:none;background:#fff;box-shadow:var(--shadow);font-size:1.1em;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;color:var(--blue);flex-shrink:0}
+.nav-btn:active{transform:scale(.92);background:var(--blue-light)}
+.nav-btn:disabled{opacity:.4;cursor:not-allowed}
+.date-chips{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;max-width:calc(100vw - 100px);padding:2px 0}
+.date-chips::-webkit-scrollbar{display:none}
+.date-chip{scroll-snap-align:center;flex-shrink:0;padding:8px 14px;border-radius:20px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.06);font-size:.8em;text-align:center;cursor:pointer;transition:all .2s;border:2px solid transparent;min-width:62px;will-change:transform}
+.date-chip:hover{border-color:var(--blue)}
+.date-chip.active{background:var(--blue);color:#fff;border-color:var(--blue);box-shadow:0 2px 8px rgba(21,101,192,.3)}
+.date-chip.today-chip{position:relative}
+.date-chip.today-chip::after{content:'今';position:absolute;top:-6px;right:-4px;background:var(--orange);color:#fff;font-size:.6em;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.date-chip.holiday-chip{background:#FFF3E0;color:var(--orange)}
+.date-chip.holiday-chip.active{background:var(--orange);color:#fff;border-color:var(--orange)}
+/* 天气卡片 */
+.weather-card{background:#fff;border-radius:var(--radius);padding:14px 16px;margin-bottom:12px;box-shadow:var(--shadow);display:flex;align-items:center;gap:14px;cursor:pointer;transition:transform .2s}
+.weather-card:active{transform:scale(.98)}
+.weather-icon{font-size:2.2em}
+.weather-info{flex:1}
+.weather-info .city{font-size:.75em;color:var(--gray)}
+.weather-info .temp{font-size:1.6em;font-weight:700;color:var(--blue)}
+.weather-info .desc{font-size:.8em;color:#666;margin-top:2px}
+.weather-detail{display:flex;gap:16px;font-size:.75em;color:#999;margin-top:4px;flex-wrap:wrap}
+/* 倒计时区域 */
+.countdown-bar{background:#fff;border-radius:var(--radius);padding:16px;margin-bottom:12px;box-shadow:var(--shadow);text-align:center;transition:all .3s}
+.countdown-bar.warning{background:var(--red);color:#fff;animation:pulse 1s infinite}
+.countdown-bar .label{font-size:.85em;opacity:.7;margin-bottom:4px}
+.countdown-bar .next-course{font-size:1.05em;font-weight:700}
+.countdown-bar .timer{font-size:1.6em;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
+.countdown-bar.done{background:var(--blue-light);color:var(--blue)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.85}}
+/* 课程卡片 */
+.schedule-card{background:#fff;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);margin-bottom:12px}
+.schedule-card .day-header{background:linear-gradient(135deg,#1565C0,#1976D2);color:#fff;padding:12px 16px;font-weight:700;font-size:.95em;display:flex;justify-content:space-between;align-items:center}
+.course-row{display:grid;grid-template-columns:100px 1fr auto;align-items:center;padding:13px 14px;border-bottom:1px solid #f0f0f0;transition:background .3s}
+.course-row:last-child{border-bottom:none}
+.course-row .time{font-size:.82em;color:var(--gray);font-weight:500}
+.course-row .info .name{font-weight:600;font-size:.92em}
+.course-row .info .teacher{font-size:.78em;color:#888;margin-top:2px}
+.course-row .status-badge{font-size:.72em;padding:3px 10px;border-radius:20px;font-weight:600;white-space:nowrap}
+.row-ongoing{background:#E8F5E9 !important;border-left:4px solid var(--green)}
+.row-done{background:#FAFAFA;opacity:.55}
+.row-done .info .name{color:#aaa}
+.row-rest{background:#F5F5F5}
+.row-rest .info .name{color:var(--gray)}
+/* 进度条 */
+.progress-wrap{background:#fff;border-radius:var(--radius);padding:12px 16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.progress-wrap .title{font-size:.82em;color:var(--gray);margin-bottom:6px}
+.progress-bar{height:5px;background:#E0E0E0;border-radius:3px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--green));border-radius:3px;transition:width .5s}
+.progress-wrap .meta{display:flex;justify-content:space-between;font-size:.72em;color:#999;margin-top:5px}
+/* 假期/无课程 */
+.holiday-screen{text-align:center;padding:60px 20px}
+.holiday-screen .icon{font-size:3.5em;margin-bottom:12px}
+.holiday-screen h2{font-size:1.4em;color:var(--blue);margin-bottom:8px}
+.holiday-screen p{color:var(--gray);font-size:.9em}
+/* 底部统计 */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.stat-card{background:#fff;border-radius:var(--radius);padding:14px;text-align:center;box-shadow:var(--shadow)}
+.stat-card .num{font-size:1.5em;font-weight:700;color:var(--blue)}
+.stat-card .label{font-size:.72em;color:var(--gray);margin-top:3px}
+/* 日期选择弹窗 */
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.4);z-index:100;display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(2px)}
+.modal-overlay.show{display:flex}
+.modal{background:#fff;border-radius:var(--radius);width:100%;max-width:360px;max-height:80vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.2)}
+.modal-header{padding:16px;font-weight:700;font-size:1em;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center}
+.modal-header .close-btn{background:none;border:none;font-size:1.3em;cursor:pointer;color:#999;padding:4px}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:12px 16px 16px}
+.cal-header{font-size:.7em;color:var(--gray);text-align:center;padding:6px 0;font-weight:600}
+.cal-day{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:.82em;cursor:pointer;transition:all .15s;position:relative}
+.cal-day:hover{background:var(--blue-light)}
+.cal-day.active{background:var(--blue);color:#fff;font-weight:700}
+.cal-day.today{box-shadow:inset 0 0 0 2px var(--blue)}
+.cal-day.holiday{color:var(--orange);background:#FFF3E0}
+.cal-day.empty{cursor:default;pointer-events:none}
+.cal-day.has-course::after{content:'';position:absolute;bottom:4px;width:4px;height:4px;border-radius:50%;background:var(--green)}
+.cal-day.active.has-course::after{background:#fff}
+.cal-day.holiday.has-course::after{background:var(--orange)}
+.month-nav{display:flex;justify-content:space-between;align-items:center;padding:8px 16px}
+.month-nav span{font-weight:700;font-size:.95em}
+.month-nav button{background:none;border:none;font-size:1.2em;cursor:pointer;color:var(--blue);padding:4px 8px}
+/* 触摸提示 */
+.swipe-hint{text-align:center;font-size:.72em;color:#ccc;padding:4px 0 8px}
+/* 响应式 */
+@media(max-width:480px){
+  .container{padding:10px}
+  .banner h1{font-size:1.15em}
+  .course-row{grid-template-columns:85px 1fr auto;padding:10px 12px}
+  .countdown-bar .timer{font-size:1.3em}
+  .date-chip{min-width:56px;padding:7px 10px;font-size:.75em}
+  .weather-info .temp{font-size:1.3em}
+}
+</style>
+</head>
+<body>
+<div class="container" id="app">
+  <!-- 静态结构由JS初始化渲染 -->
+</div>
+<!-- 日期选择弹窗 -->
+<div class="modal-overlay" id="calendarModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span>📅 选择日期</span>
+      <button class="close-btn" onclick="closeCalendar()">✕</button>
+    </div>
+    <div class="month-nav">
+      <button onclick="changeCalMonth(-1)">◀</button>
+      <span id="calMonthLabel"></span>
+      <button onclick="changeCalMonth(1)">▶</button>
+    </div>
+    <div class="calendar-grid" id="calendarGrid"></div>
+  </div>
+</div>
+<script>
+// ===================== 1. 核心配置（已修改天气定位为屯溪区北海路） =====================
+const CONFIG = {
+  startDate: new Date(2026, 3, 16), // 培训开始：2026-04-16
+  endDate: new Date(2026, 4, 11),   // 培训结束：2026-05-11
+  holidayRange: [new Date(2026, 4, 1), new Date(2026, 4, 5)], // 假期：5.1-5.5
+  city: 'Beihai Road,Tunxi District,Huangshan,China', // 精准定位：黄山屯溪区北海路
+  weatherRefreshInterval: 600000, // 天气10分钟刷新一次
+  weekDays: ['星期日','星期一','星期二','星期三','星期四','星期五','星期六']
+};
+
+// 100%匹配培训课程表的课程数据
+const scheduleData = [
+  { md:"4/16", day:"星期四", topic:"安全知识、工具仪表使用培训", courses:[
+    {time:"08:00-11:30",name:"安全知识与登销记",teacher:"徐永春、李建军"},
+    {time:"13:30-17:00",name:"工具仪表使用",teacher:"徐永春、李建军"},
+    {time:"18:30-20:00",name:"学习情况点评与自习",teacher:"徐永春、李建军"}]},
+  { md:"4/17", day:"星期五", topic:"25HZ与ZPW-2000A轨道电路理论教学", courses:[
+    {time:"08:00-11:30",name:"25HZ轨道电路",teacher:"徐永春、张祖昊"},
+    {time:"13:30-17:00",name:"ZPW-2000A轨道电路",teacher:"李建军"},
+    {time:"18:30-20:00",name:"轨道电路作业指导书学习",teacher:"-"}]},
+  { md:"4/18", day:"星期六", topic:"轨道电路分组实作练习", courses:[
+    {time:"08:00-11:30",name:"25HZ/ZPW-2000A轨道电路实作练习",teacher:"徐永春、张祖昊"},
+    {time:"13:30-17:00",name:"25HZ/ZPW-2000A轨道电路实作练习",teacher:"徐永春、张祖昊"},
+    {time:"18:30-20:00",name:"轨道电路作业指导书学习",teacher:"徐永春"}]},
+  { md:"4/19", day:"星期日", topic:"轨道电路分组实作巩固练习", courses:[
+    {time:"08:00-11:30",name:"25HZ/ZPW-2000A轨道电路实作练习",teacher:"李建军、张祖昊"},
+    {time:"13:30-17:00",name:"25HZ/ZPW-2000A轨道电路实作练习",teacher:"李建军、张祖昊"},
+    {time:"18:30-20:00",name:"道岔设备作业指导书学习",teacher:"李建军"}]},
+  { md:"4/20", day:"星期一", topic:"ZD6与S700K道岔理论教学", courses:[
+    {time:"08:00-11:30",name:"ZD6道岔",teacher:"凌巍峰、蒋昌鸿"},
+    {time:"13:30-17:00",name:"S700K道岔",teacher:"凌巍峰、蒋昌鸿"},
+    {time:"18:30-20:00",name:"道岔设备作业指导书学习",teacher:"徐永春"}]},
+  { md:"4/21", day:"星期二", topic:"道岔设备分组实作练习", courses:[
+    {time:"08:00-11:30",name:"ZD6/S700K道岔实作练习",teacher:"凌巍峰、蒋昌鸿"},
+    {time:"13:30-17:00",name:"ZD6/S700K道岔实作练习",teacher:"凌巍峰、蒋昌鸿"},
+    {time:"18:30-20:00",name:"道岔设备作业指导书学习",teacher:"徐永春"}]},
+  { md:"4/22", day:"星期三", topic:"道岔设备实作巩固练习", courses:[
+    {time:"08:00-11:30",name:"ZD6/S700K道岔实作练习",teacher:"凌巍峰、蒋昌鸿"},
+    {time:"13:30-17:00",name:"ZD6/S700K道岔实作练习",teacher:"凌巍峰、蒋昌鸿"},
+    {time:"18:30-20:00",name:"道岔设备作业指导书学习",teacher:"徐永春"}]},
+  { md:"4/23", day:"星期四", topic:"道岔设备实作强化练习", courses:[
+    {time:"08:00-11:30",name:"ZD6/S700K道岔实作练习",teacher:"凌巍峰、蒋昌鸿"},
+    {time:"13:30-17:00",name:"ZD6/S700K道岔实作练习",teacher:"凌巍峰、蒋昌鸿"},
+    {time:"18:30-20:00",name:"色灯信号机教学片观看辅导",teacher:"徐永春"}]},
+  { md:"4/24", day:"星期五", topic:"色灯信号机理论与实作教学", courses:[
+    {time:"08:00-11:30",name:"信号机理论教学",teacher:"胡兴坤、徐永春"},
+    {time:"13:30-17:00",name:"信号机实作演示与练习",teacher:"胡兴坤、徐永春"},
+    {time:"18:30-20:00",name:"信号机作业指导书学习",teacher:"李建军"}]},
+  { md:"4/25", day:"星期六", topic:"信号机实作巩固练习", courses:[
+    {time:"08:00-11:30",name:"信号机分组实作练习",teacher:"胡兴坤、徐永春"},
+    {time:"13:30-17:00",name:"信号机分组实作练习",teacher:"胡兴坤、徐永春"},
+    {time:"18:30-20:00",name:"信号机作业指导书学习",teacher:"李建军"}]},
+  { md:"4/26", day:"星期日", topic:"CTC/TDCS与信号集中监测系统教学", courses:[
+    {time:"08:00-11:30",name:"CTC、TDCS设备系统故障处置",teacher:"陈泉"},
+    {time:"13:30-17:00",name:"信号集中监测系统故障处置",teacher:"陈泉"}]},
+  { md:"4/27", day:"星期一", topic:"设备更换与配线施工实作", courses:[
+    {time:"08:00-11:30",name:"更换、迁移、配线施工实作",teacher:"杨文斌、常乃明"},
+    {time:"13:30-17:00",name:"更换、迁移、配线施工实作",teacher:"杨文斌、常乃明"},
+    {time:"18:30-20:00",name:"交流讨论",teacher:"李建军"}]},
+  { md:"4/28", day:"星期二", topic:"轨道电路故障处置教学与实作", courses:[
+    {time:"08:00-11:30",name:"轨道电路故障处置理论",teacher:"邵炜烨、索云天"},
+    {time:"13:30-17:00",name:"轨道电路故障处置实作",teacher:"邵炜烨、索云天"},
+    {time:"18:30-20:00",name:"电路图学习与经验总结",teacher:"李建军"}]},
+  { md:"4/29", day:"星期三", topic:"轨道电路故障处置强化练习", courses:[
+    {time:"08:00-11:30",name:"轨道电路故障处置实作练习",teacher:"邵炜烨、索云天"},
+    {time:"13:30-17:00",name:"轨道电路故障处置实作练习",teacher:"邵炜烨、索云天"},
+    {time:"18:30-20:00",name:"电路图学习与经验总结",teacher:"李建军"}]},
+  { md:"4/30", day:"星期四", topic:"轨道电路故障处置综合练习", courses:[
+    {time:"08:00-11:30",name:"轨道电路故障处置分组实作",teacher:"邵炜烨、索云天"},
+    {time:"13:30-17:00",name:"轨道电路故障处置分组实作",teacher:"邵炜烨、索云天"},
+    {time:"18:30-20:00",name:"电路图学习与经验总结",teacher:"李建军"}]},
+  { md:"5/6", day:"星期二", topic:"道岔与信号机故障处置教学", courses:[
+    {time:"08:00-11:30",name:"道岔/信号机故障处置理论",teacher:"陈龙、宋捷"},
+    {time:"13:30-17:00",name:"道岔/信号机故障处置实作",teacher:"陈龙、宋捷"},
+    {time:"18:30-20:00",name:"电路图学习与经验总结",teacher:"徐永春"}]},
+  { md:"5/7", day:"星期三", topic:"道岔与信号机故障处置实作练习", courses:[
+    {time:"08:00-12:00",name:"道岔/信号机故障处置分组实作",teacher:"陈龙、宋捷"},
+    {time:"13:30-15:30",name:"道岔/信号机故障处置分组实作",teacher:"陈龙、宋捷"},
+    {time:"18:30-20:00",name:"电路图学习与经验总结",teacher:"徐永春"}]},
+  { md:"5/8", day:"星期四", topic:"道岔与信号机故障处置强化练习", courses:[
+    {time:"08:00-11:30",name:"道岔/信号机故障处置分组实作",teacher:"陈龙、宋捷"},
+    {time:"13:30-17:00",name:"道岔/信号机故障处置分组实作",teacher:"陈龙、宋捷"},
+    {time:"18:30-20:00",name:"电子登销记与控制台操作练习",teacher:"徐永春"}]},
+  { md:"5/9", day:"星期五", topic:"设备标准化检修综合实作", courses:[
+    {time:"08:00-12:00",name:"标准化检修分组实作",teacher:"唐震、吴晗"},
+    {time:"13:30-17:30",name:"标准化检修分组实作",teacher:"唐震、吴晗"},
+    {time:"18:30-20:00",name:"电子登销记与控制台操作练习",teacher:"李建军"}]},
+  { md:"5/10", day:"星期六", topic:"设备电气特性测试实作", courses:[
+    {time:"08:00-11:30",name:"电气特性测试分组实作",teacher:"唐震、吴晗"},
+    {time:"13:30-17:00",name:"电气特性测试分组实作",teacher:"唐震、吴晗"},
+    {time:"18:30-20:00",name:"电子登销记与控制台操作练习",teacher:"李建军"}]},
+  { md:"5/11", day:"星期日", topic:"结业考核", courses:[
+    {time:"08:00-17:00",name:"结业考试",teacher:"徐永春、李建军"}]}
+];
+
+// ===================== 2. 全局状态管理 =====================
+const STATE = {
+  selectedDate: new Date(),
+  weatherData: null,
+  calYear: new Date().getFullYear(),
+  calMonth: new Date().getMonth(),
+  allDates: [],
+  isScrolling: false,
+  timer: null,
+  weatherTimer: null
+};
+
+// ===================== 3. 工具函数 =====================
+// 补零
+function pad(n){return String(n).padStart(2,'0')}
+// 格式化日期为 md 字符串
+function mdStr(d){return`${d.getMonth()+1}/${d.getDate()}`}
+// 判断是否同一天
+function isSameDay(a,b){
+  return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+}
+// 解析时间范围
+function parseTimeRange(timeStr){
+  const [startStr, endStr] = timeStr.split('-');
+  const [sh, sm] = startStr.split(':').map(Number);
+  const [eh, em] = endStr.split(':').map(Number);
+  return {
+    startH: sh, startM: sm, endH: eh, endM: em,
+    startMin: sh * 60 + sm,
+    endMin: eh * 60 + em
+  };
+}
+// 格式化倒计时
+function fmtHMS(ms){
+  if(ms < 0) ms = 0;
+  const totalSec = Math.floor(ms / 1000);
+  const hours = Math.floor(totalSec / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+}
+// 判断是否为假期
+function isHoliday(d){
+  const { holidayRange } = CONFIG;
+  return d >= holidayRange[0] && d <= holidayRange[1];
+}
+// 查找当天课程
+function findSchedule(d){
+  return scheduleData.find(item => item.md === mdStr(d));
+}
+// 生成培训周期内所有日期
+function buildAllDates(){
+  const dates = [];
+  const { startDate, endDate } = CONFIG;
+  for(let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)){
+    dates.push(new Date(d));
+  }
+  STATE.allDates = dates;
+  return dates;
+}
+// 节流函数
+function throttle(fn, delay){
+  let lastTime = 0;
+  return function(...args){
+    const now = Date.now();
+    if(now - lastTime >= delay){
+      lastTime = now;
+      fn.apply(this, args);
+    }
+  };
+}
+
+// ===================== 4. 天气模块 =====================
+function getWeatherEmoji(code){
+  if(code <= 113) return '☀️';
+  if(code <= 119) return '⛅';
+  if(code <= 122) return '☁️';
+  if(code <= 143) return '🌫';
+  if(code <= 176) return '🌦';
+  if(code <= 200) return '⛈';
+  if(code <= 230) return '❄️';
+  if(code <= 302) return '🌧';
+  return '🌤';
+}
+
+async function fetchWeather(){
+  try {
+    const res = await fetch(`https://wttr.in/${CONFIG.city}?format=j1`);
+    if(!res.ok) throw new Error('天气请求失败');
+    const data = await res.json();
+    const current = data.current_condition[0];
+    const todayWeather = data.weather[0];
+    STATE.weatherData = {
+      temp: current.temp_C,
+      feelsLike: current.FeelsLikeC,
+      desc: current.lang_zh?.[0]?.value || current.weatherDesc[0].value,
+      humidity: current.humidity,
+      wind: current.windspeedKmph,
+      icon: getWeatherEmoji(parseInt(current.weatherCode)),
+      high: todayWeather.maxtempC,
+      low: todayWeather.mintempC
+    };
+  } catch (e) {
+    STATE.weatherData = {
+      temp: '--', desc: '暂无天气数据', icon: '🌤',
+      humidity: '-', wind: '-', high: '-', low: '-', feelsLike: '-'
+    };
+  }
+  renderWeather();
+}
+
+// ===================== 5. 渲染模块 =====================
+// 5.1 一次性初始化静态结构（已修改天气显示地址）
+function initRender(){
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <!-- 顶部横幅 -->
+    <div class="banner">
+      <div class="top-row">
+        <h1>📋 铁路信号工培训课程表</h1>
+        <div class="date-badge" onclick="openCalendar()">📅 选择日期</div>
+      </div>
+      <div class="date-info" id="bannerDateInfo"></div>
+      <div class="topic" id="bannerTopic"></div>
+    </div>
+
+    <!-- 日期导航 -->
+    <div class="date-nav">
+      <button class="nav-btn" id="prevDateBtn" onclick="navDate(-1)">◀</button>
+      <div class="date-chips" id="dateChips"></div>
+      <button class="nav-btn" id="nextDateBtn" onclick="navDate(1)">▶</button>
+    </div>
+    <div class="swipe-hint">← 左右滑动查看更多日期 →</div>
+
+    <!-- 天气卡片（已修改地址为屯溪区北海路） -->
+    <div class="weather-card" onclick="fetchWeather()" id="weatherCard">
+      <div class="weather-icon" id="weatherIcon">⏳</div>
+      <div class="weather-info">
+        <div class="city">📍 黄山屯溪区北海路 · 实时天气</div>
+        <div class="temp" id="weatherTemp">--°C</div>
+        <div class="desc" id="weatherDesc">正在获取天气...</div>
+        <div class="weather-detail" id="weatherDetail"></div>
+      </div>
+    </div>
+
+    <!-- 倒计时区域 -->
+    <div id="countdownWrapper"></div>
+
+    <!-- 进度条 -->
+    <div id="progressWrapper"></div>
+
+    <!-- 课程列表 -->
+    <div id="scheduleWrapper"></div>
+
+    <!-- 底部统计 -->
+    <div id="statsWrapper"></div>
+  `;
+  // 初始化日期chips
+  renderDateChips();
+  // 初始化页面
+  updatePage();
+}
+
+// 5.2 渲染日期选择条
+function renderDateChips(){
+  const chipsContainer = document.getElementById('dateChips');
+  const { allDates, selectedDate } = STATE;
+  const today = new Date();
+  let html = '';
+  allDates.forEach(d => {
+    const isActive = isSameDay(d, selectedDate);
+    const isTodayChip = isSameDay(d, today);
+    const isHol = isHoliday(d);
+    const hasCourse = !!findSchedule(d);
+    const chipClass = `date-chip ${isActive?'active':''} ${isTodayChip?'today-chip':''} ${isHol?'holiday-chip':''} ${hasCourse?'has-course':''}`;
+    html += `<div class="${chipClass}" onclick="selectDate(${d.getTime()})">
+      ${d.getMonth()+1}/${d.getDate()}<br>
+      <span style="font-size:.85em">${CONFIG.weekDays[d.getDay()].replace('星期','')}</span>
+    </div>`;
+  });
+  chipsContainer.innerHTML = html;
+  // 滚动到选中日期
+  setTimeout(() => {
+    const activeChip = chipsContainer.querySelector('.active');
+    if(activeChip) activeChip.scrollIntoView({behavior: 'smooth', inline: 'center', block: 'nearest'});
+  }, 50);
+}
+
+// 5.3 渲染天气
+function renderWeather(){
+  const { weatherData } = STATE;
+  if(!weatherData) return;
+  document.getElementById('weatherIcon').textContent = weatherData.icon;
+  document.getElementById('weatherTemp').textContent = `${weatherData.temp}°C`;
+  document.getElementById('weatherDesc').textContent = `${weatherData.desc} · 体感 ${weatherData.feelsLike}°C`;
+  document.getElementById('weatherDetail').innerHTML = `
+    <span>🌡 ${weatherData.low}~${weatherData.high}°C</span>
+    <span>💧 ${weatherData.humidity}%</span>
+    <span>💨 ${weatherData.wind}km/h</span>
+  `;
+}
+
+// 5.4 全量更新页面
+function updatePage(){
+  const { selectedDate, allDates } = STATE;
+  const today = new Date();
+  const isToday = isSameDay(selectedDate, today);
+  const inRange = selectedDate >= CONFIG.startDate && selectedDate <= CONFIG.endDate;
+  const isHol = isHoliday(selectedDate);
+  const todaySchedule = findSchedule(selectedDate);
+
+  // 更新顶部横幅
+  document.getElementById('bannerDateInfo').textContent = `${selectedDate.getFullYear()}年${selectedDate.getMonth()+1}月${selectedDate.getDate()}日 ${CONFIG.weekDays[selectedDate.getDay()]}${isToday?' · 今天':''}`;
+  document.getElementById('bannerTopic').textContent = todaySchedule ? `📖 今日主题：${todaySchedule.topic}` : '';
+
+  // 更新导航按钮禁用状态
+  const currentIdx = allDates.findIndex(d => isSameDay(d, selectedDate));
+  document.getElementById('prevDateBtn').disabled = currentIdx <= 0;
+  document.getElementById('nextDateBtn').disabled = currentIdx >= allDates.length - 1;
+
+  // 渲染各模块
+  renderCountdown(isToday, todaySchedule);
+  renderProgress(isToday, todaySchedule);
+  renderSchedule(isToday, todaySchedule, inRange, isHol);
+  renderStats(todaySchedule);
+}
+
+// 5.5 渲染倒计时
+function renderCountdown(isToday, todaySchedule){
+  const wrapper = document.getElementById('countdownWrapper');
+  if(!isToday || !todaySchedule){
+    wrapper.innerHTML = '';
+    return;
+  }
+  wrapper.innerHTML = `<div class="countdown-bar" id="countdownBar"></div>`;
+  updateCountdown(todaySchedule);
+}
+
+// 5.6 高频更新倒计时
+function updateCountdown(todaySchedule){
+  const bar = document.getElementById('countdownBar');
+  if(!bar) return;
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const courses = todaySchedule.courses;
+  let ongoingIdx = -1;
+  let nextIdx = -1;
+  let allDone = true;
+
+  // 计算课程状态
+  courses.forEach((course, idx) => {
+    const { startMin, endMin } = parseTimeRange(course.time);
+    if(nowMin >= startMin && nowMin < endMin){
+      ongoingIdx = idx;
+      allDone = false;
+    } else if(nowMin < startMin){
+      allDone = false;
+      if(nextIdx === -1) nextIdx = idx;
+    }
+  });
+
+  // 渲染不同状态
+  if(ongoingIdx >= 0){
+    const course = courses[ongoingIdx];
+    const { endH, endM } = parseTimeRange(course.time);
+    const endTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), endH, endM).getTime();
+    const diff = endTime - now.getTime();
+    bar.className = 'countdown-bar';
+    bar.innerHTML = `
+      <div class="label"><span style="display:inline-block;width:8px;height:8px;background:#4CAF50;border-radius:50%;margin-right:6px;animation:pulse 1.5s infinite"></span>正在进行</div>
+      <div class="next-course">${course.name}</div>
+      <div class="timer">⏱ 距离下课：${fmtHMS(diff)}</div>
+    `;
+  } else if(nextIdx >= 0){
+    const course = courses[nextIdx];
+    const { startH, startM } = parseTimeRange(course.time);
+    const startTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), startH, startM).getTime();
+    const diff = startTime - now.getTime();
+    const isWarn = diff > 0 && diff <= 10 * 60 * 1000;
+    bar.className = `countdown-bar ${isWarn?'warning':''}`;
+    bar.innerHTML = `
+      <div class="label">${isWarn?'⚠️ 即将上课':'🔔 下一节课'}</div>
+      <div class="next-course">${course.name}</div>
+      <div class="timer">⏳ 距离上课：${fmtHMS(diff)}</div>
+    `;
+  } else if(allDone){
+    bar.className = 'countdown-bar done';
+    bar.innerHTML = `
+      <div class="label">✅</div>
+      <div class="next-course">今日课程已全部结束</div>
+      <div class="timer" style="font-size:1em;opacity:.7">辛苦了！明天继续加油 💪</div>
+    `;
+  }
+}
+
+// 5.7 渲染进度条
+function renderProgress(isToday, todaySchedule){
+  const wrapper = document.getElementById('progressWrapper');
+  if(!isToday || !todaySchedule){
+    wrapper.innerHTML = '';
+    return;
+  }
+  wrapper.innerHTML = `
+    <div class="progress-wrap">
+      <div class="title">📊 今日进度</div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="meta"><span id="progressText">已完成 0/${todaySchedule.courses.length} 节</span><span id="progressPercent">0%</span></div>
+    </div>
+  `;
+  updateProgress(todaySchedule);
+}
+
+// 5.8 高频更新进度条
+function updateProgress(todaySchedule){
+  const fill = document.getElementById('progressFill');
+  const text = document.getElementById('progressText');
+  const percent = document.getElementById('progressPercent');
+  if(!fill || !text || !percent) return;
+
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const courses = todaySchedule.courses;
+  const total = courses.length;
+  let doneCount = 0;
+  let progressPct = 0;
+  let ongoingIdx = -1;
+
+  courses.forEach((course, idx) => {
+    const { startMin, endMin } = parseTimeRange(course.time);
+    if(nowMin >= endMin){
+      doneCount++;
+    } else if(nowMin >= startMin && nowMin < endMin){
+      ongoingIdx = idx;
+      const elapsed = nowMin - startMin;
+      const duration = endMin - startMin;
+      progressPct = ((doneCount + elapsed / duration) / total) * 100;
+    }
+  });
+
+  if(ongoingIdx === -1){
+    progressPct = (doneCount / total) * 100;
+  }
+
+  fill.style.width = `${progressPct.toFixed(1)}%`;
+  text.textContent = `已完成 ${doneCount}/${total} 节`;
+  percent.textContent = `${progressPct.toFixed(0)}%`;
+}
+
+// 5.9 渲染课程列表
+function renderSchedule(isToday, todaySchedule, inRange, isHol){
+  const wrapper = document.getElementById('scheduleWrapper');
+  if(!inRange){
+    wrapper.innerHTML = `
+      <div class="holiday-screen">
+        <div class="icon">📭</div>
+        <h2>不在课程范围内</h2>
+        <p>培训时间：2026年4月16日 - 5月11日</p>
+      </div>
+    `;
+    return;
+  }
+  if(isHol){
+    wrapper.innerHTML = `
+      <div class="holiday-screen">
+        <div class="icon">🎉</div>
+        <h2>今日无培训课程</h2>
+        <p>法定节假日休息 · 5月6日恢复上课</p>
+      </div>
+    `;
+    return;
+  }
+  if(!todaySchedule){
+    wrapper.innerHTML = `
+      <div class="holiday-screen">
+        <div class="icon">📭</div>
+        <h2>今日无课程安排</h2>
+      </div>
+    `;
+    return;
+  }
+
+  // 渲染课程列表框架
+  wrapper.innerHTML = `
+    <div class="schedule-card">
+      <div class="day-header">
+        <span>📅 ${todaySchedule.md} ${todaySchedule.day}</span>
+        ${isToday?'<span style="font-size:.75em;opacity:.8">今天</span>':''}
+      </div>
+      <div id="courseList"></div>
+    </div>
+  `;
+  updateCourseList(isToday, todaySchedule);
+}
+
+// 5.10 课程列表渲染（已优化休息条位置）
+function updateCourseList(isToday, todaySchedule){
+  const listContainer = document.getElementById('courseList');
+  if(!listContainer) return;
+
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const courses = todaySchedule.courses;
+  
+  // 按状态拆分课程
+  const doneCourses = [];    // 已完成
+  const ongoingCourse = [];  // 进行中
+  const upcomingCourses = [];// 未开始
+  let nextCourse = null;     // 下一节课
+
+  courses.forEach(course => {
+    const { startMin, endMin } = parseTimeRange(course.time);
+    if(isToday){
+      if(nowMin >= endMin){
+        doneCourses.push({...course, status: 'done'});
+      } else if(nowMin >= startMin && nowMin < endMin){
+        ongoingCourse.push({...course, status: 'ongoing'});
+      } else {
+        upcomingCourses.push({...course, status: 'upcoming'});
+        if(!nextCourse) nextCourse = course;
+      }
+    } else {
+      const isPast = STATE.selectedDate < now;
+      if(isPast){
+        doneCourses.push({...course, status: 'done'});
+      } else {
+        upcomingCourses.push({...course, status: 'upcoming'});
+      }
+    }
+  });
+
+  // 判断是否显示休息条
+  const showRestBar = isToday && ongoingCourse.length === 0 && doneCourses.length > 0 && upcomingCourses.length > 0;
+
+  // 按顺序拼接HTML
+  let html = '';
+
+  // 1. 已完成课程
+  doneCourses.forEach(course => {
+    html += `
+      <div class="course-row row-done">
+        <div class="time">${course.time}</div>
+        <div class="info">
+          <div class="name">${course.name}</div>
+          <div class="teacher">👨‍🏫 ${course.teacher}</div>
+        </div>
+        <span class="status-badge" style="background:#E3F2FD;color:#90CAF9">已结束</span>
+      </div>
+    `;
+  });
+
+  // 2. 休息条（仅符合条件时，在已完成和未开始之间）
+  if(showRestBar && nextCourse){
+    const { startH, startM } = parseTimeRange(nextCourse.time);
+    html += `
+      <div class="course-row row-rest">
+        <div class="time">${pad(now.getHours())}:${pad(now.getMinutes())}</div>
+        <div class="info">
+          <div class="name">☕ 休息时间</div>
+          <div class="teacher">下节课 ${pad(startH)}:${pad(startM)} 开始</div>
+        </div>
+        <span class="status-badge" style="background:#EEEEEE;color:#9E9E9E">休息中</span>
+      </div>
+    `;
+  }
+
+  // 3. 进行中课程
+  ongoingCourse.forEach(course => {
+    html += `
+      <div class="course-row row-ongoing">
+        <div class="time">${course.time}</div>
+        <div class="info">
+          <div class="name">${course.name}</div>
+          <div class="teacher">👨‍🏫 ${course.teacher}</div>
+        </div>
+        <span class="status-badge" style="background:#E8F5E9;color:#4CAF50">进行中</span>
+      </div>
+    `;
+  });
+
+  // 4. 未开始课程
+  upcomingCourses.forEach(course => {
+    html += `
+      <div class="course-row row-upcoming">
+        <div class="time">${course.time}</div>
+        <div class="info">
+          <div class="name">${course.name}</div>
+          <div class="teacher">👨‍🏫 ${course.teacher}</div>
+        </div>
+        <span class="status-badge" style="background:#FFF3E0;color:#FF9800">未开始</span>
+      </div>
+    `;
+  });
+
+  listContainer.innerHTML = html;
+}
+
+// 5.11 渲染统计卡片
+function renderStats(todaySchedule){
+  const wrapper = document.getElementById('statsWrapper');
+  if(!todaySchedule){
+    wrapper.innerHTML = '';
+    return;
+  }
+  const total = todaySchedule.courses.length;
+  wrapper.innerHTML = `
+    <div class="stats">
+      <div class="stat-card"><div class="num">${total}</div><div class="label">今日课程</div></div>
+      <div class="stat-card"><div class="num" style="color:var(--green)" id="doneNum">0</div><div class="label">已完成</div></div>
+      <div class="stat-card"><div class="num" style="color:var(--orange)" id="remainNum">${total}</div><div class="label">剩余</div></div>
+    </div>
+  `;
+  updateStats(todaySchedule);
+}
+
+// 5.12 更新统计数据
+function updateStats(todaySchedule){
+  const doneNum = document.getElementById('doneNum');
+  const remainNum = document.getElementById('remainNum');
+  if(!doneNum || !remainNum) return;
+
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const courses = todaySchedule.courses;
+  let doneCount = 0;
+
+  courses.forEach(course => {
+    const { endMin } = parseTimeRange(course.time);
+    if(nowMin >= endMin) doneCount++;
+  });
+
+  doneNum.textContent = doneCount;
+  remainNum.textContent = courses.length - doneCount;
+}
+
+// ===================== 6. 日期导航与交互 =====================
+// 选择日期
+function selectDate(timestamp){
+  STATE.selectedDate = new Date(timestamp);
+  renderDateChips();
+  updatePage();
+}
+
+// 前后切换日期
+function navDate(dir){
+  const { allDates, selectedDate } = STATE;
+  const currentIdx = allDates.findIndex(d => isSameDay(d, selectedDate));
+  const nextIdx = currentIdx + dir;
+  if(nextIdx >= 0 && nextIdx < allDates.length){
+    selectDate(allDates[nextIdx].getTime());
+  }
+}
+
+// 触摸滑动优化
+let touchStartX = 0;
+let touchStartY = 0;
+document.addEventListener('touchstart', e => {
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+  STATE.isScrolling = false;
+}, {passive: true});
+
+document.addEventListener('touchmove', e => {
+  const diffX = Math.abs(e.touches[0].clientX - touchStartX);
+  const diffY = Math.abs(e.touches[0].clientY - touchStartY);
+  if(diffY > diffX) STATE.isScrolling = true;
+}, {passive: true});
+
+document.addEventListener('touchend', e => {
+  if(STATE.isScrolling) return;
+  const diffX = e.changedTouches[0].clientX - touchStartX;
+  if(Math.abs(diffX) > 60){
+    navDate(diffX > 0 ? -1 : 1);
+  }
+}, {passive: true});
+
+// ===================== 7. 日历弹窗 =====================
+function openCalendar(){
+  STATE.calYear = STATE.selectedDate.getFullYear();
+  STATE.calMonth = STATE.selectedDate.getMonth();
+  renderCalendar();
+  document.getElementById('calendarModal').classList.add('show');
+}
+
+function closeCalendar(){
+  document.getElementById('calendarModal').classList.remove('show');
+}
+
+// 切换日历月份
+function changeCalMonth(dir){
+  STATE.calMonth += dir;
+  if(STATE.calMonth > 11){
+    STATE.calMonth = 0;
+    STATE.calYear++;
+  } else if(STATE.calMonth < 0){
+    STATE.calMonth = 11;
+    STATE.calYear--;
+  }
+  renderCalendar();
+}
+
+// 渲染日历
+function renderCalendar(){
+  const grid = document.getElementById('calendarGrid');
+  const label = document.getElementById('calMonthLabel');
+  const { calYear, calMonth, selectedDate, allDates } = STATE;
+  const today = new Date();
+
+  label.textContent = `${calYear}年${calMonth+1}月`;
+  const firstDayOfMonth = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  
+  let html = '';
+  // 星期表头
+  ['日','一','二','三','四','五','六'].forEach(d => {
+    html += `<div class="cal-header">${d}</div>`;
+  });
+  // 空白格
+  for(let i = 0; i < firstDayOfMonth; i++){
+    html += '<div class="cal-day empty"></div>';
+  }
+  // 日期
+  for(let day = 1; day <= daysInMonth; day++){
+    const currentDate = new Date(calYear, calMonth, day);
+    const isTodayCal = isSameDay(currentDate, today);
+    const isActiveCal = isSameDay(currentDate, selectedDate);
+    const isHolCal = isHoliday(currentDate);
+    const hasCourseCal = !!findSchedule(currentDate);
+    const inRangeCal = allDates.some(d => isSameDay(d, currentDate));
+    
+    let cls = 'cal-day';
+    if(isActiveCal) cls += ' active';
+    if(isTodayCal) cls += ' today';
+    if(isHolCal) cls += ' holiday';
+    if(hasCourseCal) cls += ' has-course';
+
+    const clickHandler = inRangeCal ? `selectDate(${currentDate.getTime()});closeCalendar();` : '';
+    html += `<div class="${cls}" onclick="${clickHandler}">${day}</div>`;
+  }
+  grid.innerHTML = html;
+}
+
+// 点击遮罩关闭弹窗
+document.getElementById('calendarModal').addEventListener('click', e => {
+  if(e.target === document.getElementById('calendarModal')) closeCalendar();
+});
+
+// ===================== 8. 高频更新循环 =====================
+function loopUpdate(){
+  const { selectedDate } = STATE;
+  const today = new Date();
+  const isToday = isSameDay(selectedDate, today);
+  const todaySchedule = findSchedule(selectedDate);
+
+  if(isToday && todaySchedule){
+    updateCountdown(todaySchedule);
+    updateProgress(todaySchedule);
+    updateCourseList(isToday, todaySchedule);
+    updateStats(todaySchedule);
+  }
+  STATE.timer = requestAnimationFrame(loopUpdate);
+}
+
+// ===================== 9. 初始化启动 =====================
+window.addEventListener('DOMContentLoaded', () => {
+  buildAllDates();
+  initRender();
+  fetchWeather();
+  loopUpdate();
+  STATE.weatherTimer = setInterval(fetchWeather, CONFIG.weatherRefreshInterval);
+});
+
+// 页面卸载清理定时器
+window.addEventListener('beforeunload', () => {
+  if(STATE.timer) cancelAnimationFrame(STATE.timer);
+  if(STATE.weatherTimer) clearInterval(STATE.weatherTimer);
+});
+</script>
+</body>
+</html>
